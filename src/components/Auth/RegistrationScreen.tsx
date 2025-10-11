@@ -35,6 +35,7 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
   const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [timer, setTimer] = useState(60);
   const [isTimerActive, setIsTimerActive] = useState(false);
+  const [otpMethod, setOtpMethod] = useState<'sms' | 'whatsapp'>('sms');
 
   const [formData, setFormData] = useState<RegistrationData>({
     email: '', password: '', confirm_password: '', name: '',
@@ -44,6 +45,12 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
     city_name: '', postal: '', state: '', country: '',
     partnerExpectations: '', bio: '', photo1: null, photo2: null
   });
+
+  // Update OTP method when country code changes
+  useEffect(() => {
+    const isIndia = normalizedMobileCode(formData.mobilecode) === '91';
+    setOtpMethod(isIndia ? 'sms' : 'whatsapp');
+  }, [formData.mobilecode]);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
@@ -109,6 +116,7 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
       payload.append('dob', formData.dob);
       payload.append('mobilecode', normalizedMobileCode(formData.mobilecode));
       payload.append('mobile', formData.mobile);
+      payload.append('method', otpMethod); // Add OTP method to the request
 
       const res = await fetch(`${BASE_URL}/users/signup123`, { method: 'POST', body: payload });
       const data = await res.json();
@@ -139,6 +147,7 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
       const payload = new FormData();
       payload.append('session_id', sessionId);
       payload.append('action', 'resend');
+      payload.append('method', otpMethod); // Add OTP method for resend
 
       const res = await fetch(`${BASE_URL}/users/signup123`, { method: 'POST', body: payload });
       const data = await res.json();
@@ -234,9 +243,16 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
       </div>
       <div><Label htmlFor="gender" className="text-white">Gender*</Label><Select value={formData.gender} onValueChange={(v) => updateFormData('gender', v)} required><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger><SelectContent>{Object.keys(GENDER_OPTIONS).map((g) => (<SelectItem key={g} value={g}>{g}</SelectItem>))}</SelectContent></Select></div>
       <div className="flex space-x-2">
-        <div className="w-1/3"><Label htmlFor="mobilecode" className="text-white">Code*</Label><Select value={formData.mobilecode} onValueChange={(v) => updateFormData('mobilecode', v)} required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{countries.map((c) => (<SelectItem key={`${c.country}-${c.code}`} value={`+${c.code}`}>{c.country} (+${c.code})</SelectItem>))}</SelectContent></Select></div>
+        <div className="w-1/3"><Label htmlFor="mobilecode" className="text-white">Code*</Label><Select value={formData.mobilecode} onValueChange={(v) => updateFormData('mobilecode', v)} required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{countries.map((c) => (<SelectItem key={`${c.country}-${c.code}`} value={`+${c.code}`}>{c.country} (+{c.code})</SelectItem>))}</SelectContent></Select></div>
         <div className="flex-1"><Label htmlFor="mobile" className="text-white">Mobile*</Label><Input id="mobile" value={formData.mobile} onChange={(e) => updateFormData('mobile', e.target.value)} placeholder="Enter mobile number" required /></div>
       </div>
+      
+      {/* OTP Method Display */}
+      <div className="text-sm text-white/80 bg-white/20 p-2 rounded text-center">
+        OTP will be sent via <strong>{otpMethod.toUpperCase()}</strong>
+        {otpMethod === 'sms' ? ' ' : ' '}
+      </div>
+      
       <div><Label htmlFor="dob" className="text-white">Date of Birth*</Label><Input id="dob" type="date" value={formData.dob} onChange={(e) => updateFormData('dob', e.target.value)} required /></div>
     </div>
   );
@@ -279,7 +295,11 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
   const renderStep5 = () => (
     <div className="space-y-4">
         <div className="mt-4 p-4 bg-white/10 rounded">
-            <div className="mb-2 text-white text-[14px]">Enter OTP sent to {formData.mobilecode} {formData.mobile}.{otpSent ? "" : " (If you didn't get it, click Resend)"}</div>
+            <div className="mb-2 text-white text-[14px]">
+              Enter OTP sent to {formData.mobilecode} {formData.mobile} via <strong>{otpMethod.toUpperCase()}</strong>
+              {otpMethod === 'sms' ? ' (Text Message)' : ' (WhatsApp)'}.
+              {otpSent ? "" : " (If you didn't get it, click Resend)"}
+            </div>
             {mockOtp && (<div className="my-2 p-2 bg-yellow-500/20 text-yellow-200 border border-yellow-500/30 rounded text-center text-sm">
                 (For Testing) Your OTP is: <span className="font-bold tracking-widest">{mockOtp}</span>
             </div>)}
@@ -350,4 +370,3 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
 };
 
 export default RegistrationScreen;
-

@@ -18,24 +18,26 @@ const LoginScreen = () => {
   const [password, setPassword] = useState('');
   const [showRegistration, setShowRegistration] = useState(false);
 
-  // OTP Login states (for /login-otp)
-  const [otpCountry, setOtpCountry] = useState('91'); // two-digit code string like "91"
+  // OTP Login states
+  const [otpCountry, setOtpCountry] = useState('91');
   const [otpMobile, setOtpMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpMethod, setOtpMethod] = useState<'sms' | 'whatsapp'>('sms');
 
-  // Forget password states (uses same world codes)
+  // Forget password states
   const [fpCountry, setFpCountry] = useState('91');
-  const [fpContact, setFpContact] = useState(''); // email or mobile
+  const [fpContact, setFpContact] = useState('');
   const [fpOtp, setFpOtp] = useState('');
   const [fpPassword, setFpPassword] = useState('');
   const [fpSent, setFpSent] = useState(false);
   const [fpLoading, setFpLoading] = useState(false);
   const [fpError, setFpError] = useState<string | null>(null);
   const [fpCooldown, setFpCooldown] = useState(0);
+  const [fpMethod, setFpMethod] = useState<'sms' | 'whatsapp'>('sms');
 
   const [mvError, setMvError] = useState<string | null>(null);
   const [mvCooldown, setMvCooldown] = useState(0);
@@ -44,7 +46,19 @@ const LoginScreen = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("login");
 
-  // OTP cooldown timer (shared implementation)
+  // Update OTP method when country changes
+  useEffect(() => {
+    const isIndia = String(otpCountry).trim() === '91';
+    setOtpMethod(isIndia ? 'sms' : 'whatsapp');
+  }, [otpCountry]);
+
+  // Update FP method when country changes
+  useEffect(() => {
+    const isIndia = String(fpCountry).trim() === '91';
+    setFpMethod(isIndia ? 'sms' : 'whatsapp');
+  }, [fpCountry]);
+
+  // OTP cooldown timers
   useEffect(() => {
     let t: number | undefined;
     if (otpCooldown > 0) {
@@ -75,7 +89,6 @@ const LoginScreen = () => {
     };
   }, [fpCooldown]);
 
-  // Password login (existing)
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -86,9 +99,6 @@ const LoginScreen = () => {
     }
   };
 
-  // ---------------------------
-  // Utility: safe parse JSON
-  // ---------------------------
   async function safeParseJSON(res: Response) {
     const text = await res.text();
     if (!text) return null;
@@ -99,18 +109,21 @@ const LoginScreen = () => {
     }
   }
 
-  // ---------------------------
-  // OTP Login (POST /auth/login-otp)
-  // ---------------------------
+  // OTP Login
   const handleSendOtpLogin = async () => {
     setOtpLoading(true);
     setOtpError(null);
     try {
-      const body = { country_code: String(otpCountry).trim(), mobile: otpMobile.trim() };
+      const body = {
+        country_code: String(otpCountry).trim(),
+        mobile: otpMobile.trim(),
+        method: otpMethod,
+      };
+
       const res = await fetch(`${BASE_URL}/auth/login-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       });
 
       const data = await safeParseJSON(res);
@@ -118,7 +131,6 @@ const LoginScreen = () => {
       if (!res.ok) {
         const message = data?.detail ?? data?.message ?? res.statusText ?? 'Failed to send OTP';
         setOtpError(message);
-        setOtpLoading(false);
         return;
       }
 
@@ -168,28 +180,28 @@ const LoginScreen = () => {
     }
   };
 
-  // ---------------------------
-  // Forget Password flows
-  // ---------------------------
+  // Forget Password
   const handleSendForgetOtp = async () => {
     setFpLoading(true);
     setFpError(null);
     try {
       const body = {
         contact_info: fpContact.trim(),
-        mobile_code: String(fpCountry).trim()
+        mobile_code: String(fpCountry).trim(),
+        method: fpMethod,
       };
+
       const res = await fetch(`${BASE_URL}/users/api/forget-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       });
 
       const data = await safeParseJSON(res);
+
       if (!res.ok) {
         const message = data?.detail ?? data?.message ?? res.statusText ?? 'Failed to send OTP';
         setFpError(message);
-        setFpLoading(false);
         return;
       }
 
@@ -226,7 +238,6 @@ const LoginScreen = () => {
         return;
       }
 
-      // success
       setFpSent(false);
       setFpOtp('');
       setFpPassword('');
@@ -239,9 +250,7 @@ const LoginScreen = () => {
     }
   };
 
-  // ---------------------------
   // Country codes API integration
-  // ---------------------------
   type WorldCode = { country: string; code: string };
   const [countries, setCountries] = useState<WorldCode[]>([]);
   const [countryCodes, setCountryCodes] = useState<string[]>([]);
@@ -258,7 +267,6 @@ const LoginScreen = () => {
       const codes = list.map((item) => String(item.code));
       setCountryCodes(codes);
 
-      // set defaults if available
       if (list.length > 0) {
         setOtpCountry((prev) => prev || String(list[0].code));
         setFpCountry((prev) => prev || String(list[0].code));
@@ -309,29 +317,13 @@ const LoginScreen = () => {
         <CardContent>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-3 gap-1 mb-6 bg-white/20 rounded-full p-1">
-              <TabsTrigger
-                value="login"
-                className="opacity-80 rounded-full"
-              >
-                Login
-              </TabsTrigger>
-              <TabsTrigger
-                value="otp"
-                className="opacity-80 rounded-full"
-              >
-                OTP Login
-              </TabsTrigger>
-              <TabsTrigger
-                value="forgot"
-                className="opacity-80 rounded-full"
-              >
-                Forgot Password
-              </TabsTrigger>
+              <TabsTrigger value="login" className="opacity-80 rounded-full">Login</TabsTrigger>
+              <TabsTrigger value="otp" className="opacity-80 rounded-full">OTP Login</TabsTrigger>
+              <TabsTrigger value="forgot" className="opacity-80 rounded-full">Forgot Password</TabsTrigger>
             </TabsList>
 
             <div className="relative">
               <AnimatePresence mode="wait">
-
                 {activeTab === "login" && (
                   <motion.div
                     key="login"
@@ -340,7 +332,6 @@ const LoginScreen = () => {
                     exit={{ opacity: 0, y: -20 }}
                     transition={{ duration: 0.35, ease: "easeOut" }}
                   >
-                    {/* Password Login */}
                     <TabsContent value="login" className="space-y-4">
                       <form onSubmit={handleLogin} className="space-y-4">
                         <div className="space-y-2">
@@ -392,7 +383,6 @@ const LoginScreen = () => {
                     exit={{ opacity: 0, y: -20 }}
                     transition={{ duration: 0.35, ease: "easeOut" }}
                   >
-                    {/* OTP Login (uses /login-otp) */}
                     <TabsContent value="otp" className="space-y-4">
                       <div className="space-y-4">
                         <div className="flex gap-2">
@@ -412,14 +402,10 @@ const LoginScreen = () => {
                                     {countries.find(c => String(c.code) === code)?.country || `+${code}`} (+{code})
                                   </SelectItem>
                                 ))}
-
-                                {/* fallback items */}
                                 <SelectItem value="91">+91 (IN)</SelectItem>
                                 <SelectItem value="44">+44 (UK)</SelectItem>
                               </SelectContent>
                             </Select>
-
-
                           </div>
                           <div className="w-2/3">
                             <Label className="text-white">Phone Number</Label>
@@ -430,6 +416,12 @@ const LoginScreen = () => {
                               placeholder="Enter your phone number"
                             />
                           </div>
+                        </div>
+
+                        {/* OTP Method Display */}
+                        <div className="text-sm text-white/80 bg-white/20 p-2 rounded text-center">
+                          OTP will be sent via <strong>{otpMethod.toUpperCase()}</strong>
+                          {otpMethod === 'sms' ? ' ' : ' '}
                         </div>
 
                         {!otpSent ? (
@@ -483,12 +475,6 @@ const LoginScreen = () => {
                     exit={{ opacity: 0, y: -20 }}
                     transition={{ duration: 0.35, ease: "easeOut" }}
                   >
-
-
-
-
-
-                    {/* Forgot Password */}
                     <TabsContent value="forgot" className="space-y-4">
                       <div className="space-y-4">
                         <div className="flex gap-2">
@@ -521,6 +507,12 @@ const LoginScreen = () => {
                               placeholder="Enter registered email or phone"
                             />
                           </div>
+                        </div>
+
+                        {/* OTP Method Display for Forgot Password */}
+                        <div className="text-sm text-white/80 bg-white/20 p-2 rounded text-center">
+                          OTP will be sent via <strong>{fpMethod.toUpperCase()}</strong>
+                          {fpMethod === 'sms' ? '' : ' '}
                         </div>
 
                         {!fpSent ? (
@@ -568,14 +560,11 @@ const LoginScreen = () => {
                         {fpError && <div className="text-red-100 text-sm">{fpError}</div>}
                       </div>
                     </TabsContent>
-
-
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
           </Tabs>
-
 
           <div className="mt-6 space-y-4">
             <div className="relative">
