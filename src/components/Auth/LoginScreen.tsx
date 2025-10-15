@@ -10,6 +10,7 @@ import RegistrationScreen from './RegistrationScreen';
 import { BASE_URL } from '@/config';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion, AnimatePresence } from "framer-motion";
+
 const logo = "/img/logo.png";
 const background = "/img/umeed-banner.jpg";
 
@@ -26,18 +27,18 @@ const LoginScreen = () => {
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpCooldown, setOtpCooldown] = useState(0);
-  const [otpMethod, setOtpMethod] = useState<'sms' | 'whatsapp'>('sms');
+  const [otpMethod, setOtpMethod] = useState<'whatsapp' | 'email'>('whatsapp');
 
   // Forget password states
   const [fpCountry, setFpCountry] = useState('91');
-  const [fpContact, setFpContact] = useState('');
+  const [fpMobile, setFpMobile] = useState('');
   const [fpOtp, setFpOtp] = useState('');
   const [fpPassword, setFpPassword] = useState('');
   const [fpSent, setFpSent] = useState(false);
   const [fpLoading, setFpLoading] = useState(false);
   const [fpError, setFpError] = useState<string | null>(null);
   const [fpCooldown, setFpCooldown] = useState(0);
-  const [fpMethod, setFpMethod] = useState<'sms' | 'whatsapp'>('sms');
+  const [fpMethod, setFpMethod] = useState<'whatsapp' | 'email'>('whatsapp');
 
   const [mvError, setMvError] = useState<string | null>(null);
   const [mvCooldown, setMvCooldown] = useState(0);
@@ -46,16 +47,21 @@ const LoginScreen = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("login");
 
+  // Helper function to check if user is Indian
+  const isIndianUser = (countryCode: string) => {
+    return String(countryCode).trim() === '91';
+  };
+
   // Update OTP method when country changes
   useEffect(() => {
-    const isIndia = String(otpCountry).trim() === '91';
-    setOtpMethod(isIndia ? 'sms' : 'whatsapp');
+    const indian = isIndianUser(otpCountry);
+    setOtpMethod(indian ? 'whatsapp' : 'email');
   }, [otpCountry]);
 
   // Update FP method when country changes
   useEffect(() => {
-    const isIndia = String(fpCountry).trim() === '91';
-    setFpMethod(isIndia ? 'sms' : 'whatsapp');
+    const indian = isIndianUser(fpCountry);
+    setFpMethod(indian ? 'whatsapp' : 'email');
   }, [fpCountry]);
 
   // OTP cooldown timers
@@ -114,10 +120,12 @@ const LoginScreen = () => {
     setOtpLoading(true);
     setOtpError(null);
     try {
+      const isIndian = isIndianUser(otpCountry);
+      
       const body = {
         country_code: String(otpCountry).trim(),
         mobile: otpMobile.trim(),
-        method: otpMethod,
+        method: isIndian ? 'whatsapp' : 'email',
       };
 
       const res = await fetch(`${BASE_URL}/auth/login-otp`, {
@@ -147,7 +155,12 @@ const LoginScreen = () => {
     setOtpLoading(true);
     setOtpError(null);
     try {
-      const body = { country_code: String(otpCountry).trim(), mobile: otpMobile.trim(), otp: otp.trim() };
+      const body = { 
+        country_code: String(otpCountry).trim(), 
+        mobile: otpMobile.trim(), 
+        otp: otp.trim() 
+      };
+
       const res = await fetch(`${BASE_URL}/auth/login-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -185,10 +198,12 @@ const LoginScreen = () => {
     setFpLoading(true);
     setFpError(null);
     try {
+      const isIndian = isIndianUser(fpCountry);
+      
       const body = {
-        contact_info: fpContact.trim(),
+        contact_info: fpMobile.trim(),
         mobile_code: String(fpCountry).trim(),
-        method: fpMethod,
+        method: isIndian ? 'whatsapp' : 'email',
       };
 
       const res = await fetch(`${BASE_URL}/users/api/forget-password`, {
@@ -219,11 +234,12 @@ const LoginScreen = () => {
     setFpError(null);
     try {
       const body = {
-        contact_info: fpContact.trim(),
+        contact_info: fpMobile.trim(),
         mobile_code: String(fpCountry).trim(),
         otp: fpOtp.trim(),
         password: fpPassword
       };
+
       const res = await fetch(`${BASE_URL}/users/api/forget_password_verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -387,7 +403,7 @@ const LoginScreen = () => {
                       <div className="space-y-4">
                         <div className="flex gap-2">
                           <div className="w-1/3">
-                            <Label htmlFor="mobilecode" className="text-white">Code*</Label>
+                            <Label htmlFor="mobilecode" className="text-white">Country*</Label>
                             <Select
                               value={String(otpCountry)}
                               onValueChange={(value) => setOtpCountry(value)}
@@ -402,13 +418,11 @@ const LoginScreen = () => {
                                     {countries.find(c => String(c.code) === code)?.country || `+${code}`} (+{code})
                                   </SelectItem>
                                 ))}
-                                <SelectItem value="91">+91 (IN)</SelectItem>
-                                <SelectItem value="44">+44 (UK)</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
                           <div className="w-2/3">
-                            <Label className="text-white">Phone Number</Label>
+                            <Label className="text-white">Phone Number*</Label>
                             <Input
                               value={otpMobile}
                               onChange={(e) => setOtpMobile(e.target.value)}
@@ -420,8 +434,11 @@ const LoginScreen = () => {
 
                         {/* OTP Method Display */}
                         <div className="text-sm text-white/80 bg-white/20 p-2 rounded text-center">
-                          OTP will be sent via <strong>{otpMethod.toUpperCase()}</strong>
-                          {otpMethod === 'sms' ? ' ' : ' '}
+                          OTP will be sent via{' '}
+                          <strong>
+                            {isIndianUser(otpCountry) ? 'WHATSAPP' : 'EMAIL'}
+                          </strong>
+                          {!isIndianUser(otpCountry) && ' (to your registered email)'}
                         </div>
 
                         {!otpSent ? (
@@ -436,7 +453,12 @@ const LoginScreen = () => {
                           <>
                             <div className="space-y-2">
                               <Label className="text-white">Enter OTP</Label>
-                              <Input value={otp} onChange={(e) => setOtp(e.target.value)} type="text" placeholder="6-digit OTP" />
+                              <Input 
+                                value={otp} 
+                                onChange={(e) => setOtp(e.target.value)} 
+                                type="text" 
+                                placeholder="6-digit OTP" 
+                              />
                             </div>
 
                             <Button
@@ -448,7 +470,9 @@ const LoginScreen = () => {
                             </Button>
 
                             <div className="flex gap-2 justify-between items-center">
-                              <small className="text-xs text-white/80">Didn't receive? Resend in {otpCooldown}s</small>
+                              <small className="text-xs text-white/80">
+                                Didn't receive? Resend in {otpCooldown}s
+                              </small>
                               <Button
                                 variant="ghost"
                                 onClick={handleSendOtpLogin}
@@ -493,33 +517,34 @@ const LoginScreen = () => {
                                     {countries.find(c => String(c.code) === code)?.country || `+${code}`} (+{code})
                                   </SelectItem>
                                 ))}
-                                <SelectItem value="91">+91 (IN)</SelectItem>
-                                <SelectItem value="44">+44 (UK)</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
                           <div className="w-2/3">
-                            <Label className="text-white">Email or Phone</Label>
+                            <Label className="text-white">Phone Number*</Label>
                             <Input
-                              value={fpContact}
-                              onChange={(e) => setFpContact(e.target.value)}
-                              type="text"
-                              placeholder="Enter registered email or phone"
+                              value={fpMobile}
+                              onChange={(e) => setFpMobile(e.target.value)}
+                              type="tel"
+                              placeholder="Enter registered phone number"
                             />
                           </div>
                         </div>
 
                         {/* OTP Method Display for Forgot Password */}
                         <div className="text-sm text-white/80 bg-white/20 p-2 rounded text-center">
-                          OTP will be sent via <strong>{fpMethod.toUpperCase()}</strong>
-                          {fpMethod === 'sms' ? '' : ' '}
+                          OTP will be sent via{' '}
+                          <strong>
+                            {isIndianUser(fpCountry) ? 'WHATSAPP' : 'EMAIL'}
+                          </strong>
+                          {!isIndianUser(fpCountry) && ' (to your registered email)'}
                         </div>
 
                         {!fpSent ? (
                           <Button
                             className="w-full bg-gradient-to-r from-purple-600 to-pink-600 text-white"
                             onClick={handleSendForgetOtp}
-                            disabled={fpLoading || !fpContact || fpCooldown > 0}
+                            disabled={fpLoading || !fpMobile || fpCooldown > 0}
                           >
                             {fpLoading ? 'Sending OTP...' : fpCooldown > 0 ? `Wait ${fpCooldown}s` : 'Send OTP'}
                           </Button>
@@ -527,12 +552,22 @@ const LoginScreen = () => {
                           <>
                             <div className="space-y-2">
                               <Label className="text-white">Enter OTP</Label>
-                              <Input value={fpOtp} onChange={(e) => setFpOtp(e.target.value)} type="text" placeholder="6-digit OTP" />
+                              <Input 
+                                value={fpOtp} 
+                                onChange={(e) => setFpOtp(e.target.value)} 
+                                type="text" 
+                                placeholder="6-digit OTP" 
+                              />
                             </div>
 
                             <div className="space-y-2">
                               <Label className="text-white">New Password</Label>
-                              <Input value={fpPassword} onChange={(e) => setFpPassword(e.target.value)} type="password" placeholder="Enter new password" />
+                              <Input 
+                                value={fpPassword} 
+                                onChange={(e) => setFpPassword(e.target.value)} 
+                                type="password" 
+                                placeholder="Enter new password" 
+                              />
                             </div>
 
                             <Button
@@ -544,7 +579,9 @@ const LoginScreen = () => {
                             </Button>
 
                             <div className="flex gap-2 justify-between items-center">
-                              <small className="text-xs text-white/80">Didn't receive? Resend in {fpCooldown}s</small>
+                              <small className="text-xs text-white/80">
+                                Didn't receive? Resend in {fpCooldown}s
+                              </small>
                               <Button
                                 variant="ghost"
                                 onClick={handleSendForgetOtp}

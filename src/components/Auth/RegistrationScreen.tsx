@@ -35,7 +35,7 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
   const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [timer, setTimer] = useState(60);
   const [isTimerActive, setIsTimerActive] = useState(false);
-  const [otpMethod, setOtpMethod] = useState<'sms' | 'whatsapp'>('sms');
+  const [otpMethod, setOtpMethod] = useState<'whatsapp' | 'email'>('whatsapp');
 
   const [formData, setFormData] = useState<RegistrationData>({
     email: '', password: '', confirm_password: '', name: '',
@@ -46,10 +46,15 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
     partnerExpectations: '', bio: '', photo1: null, photo2: null
   });
 
+  // Helper function to check if user is Indian
+  const isIndianUser = (countryCode: string) => {
+    return normalizedMobileCode(countryCode) === '91';
+  };
+
   // Update OTP method when country code changes
   useEffect(() => {
-    const isIndia = normalizedMobileCode(formData.mobilecode) === '91';
-    setOtpMethod(isIndia ? 'sms' : 'whatsapp');
+    const indian = isIndianUser(formData.mobilecode);
+    setOtpMethod(indian ? 'whatsapp' : 'email');
   }, [formData.mobilecode]);
 
   useEffect(() => {
@@ -108,6 +113,8 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
     if (validateStep(1)) { setError(validateStep(1)); return; }
     setLoading(true); setError(null);
     try {
+      const isIndian = isIndianUser(formData.mobilecode);
+      
       const payload = new FormData();
       payload.append('email', formData.email);
       payload.append('password', formData.password);
@@ -243,14 +250,17 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
       </div>
       <div><Label htmlFor="gender" className="text-white">Gender*</Label><Select value={formData.gender} onValueChange={(v) => updateFormData('gender', v)} required><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger><SelectContent>{Object.keys(GENDER_OPTIONS).map((g) => (<SelectItem key={g} value={g}>{g}</SelectItem>))}</SelectContent></Select></div>
       <div className="flex space-x-2">
-        <div className="w-1/3"><Label htmlFor="mobilecode" className="text-white">Code*</Label><Select value={formData.mobilecode} onValueChange={(v) => updateFormData('mobilecode', v)} required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{countries.map((c) => (<SelectItem key={`${c.country}-${c.code}`} value={`+${c.code}`}>{c.country} (+{c.code})</SelectItem>))}</SelectContent></Select></div>
-        <div className="flex-1"><Label htmlFor="mobile" className="text-white">Mobile*</Label><Input id="mobile" value={formData.mobile} onChange={(e) => updateFormData('mobile', e.target.value)} placeholder="Enter mobile number" required /></div>
+        <div className="w-1/3"><Label htmlFor="mobilecode" className="text-white">Country*</Label><Select value={formData.mobilecode} onValueChange={(v) => updateFormData('mobilecode', v)} required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{countries.map((c) => (<SelectItem key={`${c.country}-${c.code}`} value={`+${c.code}`}>{c.country} (+{c.code})</SelectItem>))}</SelectContent></Select></div>
+        <div className="flex-1"><Label htmlFor="mobile" className="text-white">Phone Number*</Label><Input id="mobile" value={formData.mobile} onChange={(e) => updateFormData('mobile', e.target.value)} placeholder="Enter phone number" required /></div>
       </div>
       
       {/* OTP Method Display */}
       <div className="text-sm text-white/80 bg-white/20 p-2 rounded text-center">
-        OTP will be sent via <strong>{otpMethod.toUpperCase()}</strong>
-        {otpMethod === 'sms' ? ' ' : ' '}
+        OTP will be sent via{' '}
+        <strong>
+          {isIndianUser(formData.mobilecode) ? 'WHATSAPP' : 'EMAIL'}
+        </strong>
+        {!isIndianUser(formData.mobilecode) && ' (to your registered email)'}
       </div>
       
       <div><Label htmlFor="dob" className="text-white">Date of Birth*</Label><Input id="dob" type="date" value={formData.dob} onChange={(e) => updateFormData('dob', e.target.value)} required /></div>
@@ -296,8 +306,11 @@ const RegistrationScreen = ({ onComplete, onBack }: RegistrationScreenProps) => 
     <div className="space-y-4">
         <div className="mt-4 p-4 bg-white/10 rounded">
             <div className="mb-2 text-white text-[14px]">
-              Enter OTP sent to {formData.mobilecode} {formData.mobile} via <strong>{otpMethod.toUpperCase()}</strong>
-              {otpMethod === 'sms' ? ' (Text Message)' : ' (WhatsApp)'}.
+              Enter OTP sent to {formData.mobilecode} {formData.mobile} via{' '}
+              <strong>
+                {isIndianUser(formData.mobilecode) ? 'WHATSAPP' : 'EMAIL'}
+              </strong>
+              {!isIndianUser(formData.mobilecode) && ' (to your registered email)'}.
               {otpSent ? "" : " (If you didn't get it, click Resend)"}
             </div>
             {mockOtp && (<div className="my-2 p-2 bg-yellow-500/20 text-yellow-200 border border-yellow-500/30 rounded text-center text-sm">
